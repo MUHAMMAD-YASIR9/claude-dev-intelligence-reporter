@@ -1,0 +1,26 @@
+# Secrets and environment files
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+credentials.*
+secrets.*
+config.production.*
+
+# Dependencies and generated output
+node_modules/
+dist/
+build/
+__pycache__/
+*.py[cod]
+
+# Local runtime files
+.DS_Store
+.vscode/
+.idea/
+Thumbs.db
+*.log
+*.tmp
+*.bak
