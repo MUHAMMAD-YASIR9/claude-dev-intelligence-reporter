@@ -200,6 +200,10 @@ Restart Claude Desktop or reload Claude Code so the skill metadata can be discov
 Ask Claude:
 
 ```text
+Use claude-dev-intelligence-reporter to generate a short CTO/CEO EOD report from this session. Keep it concise and use the CTO/CEO EOD format.
+```
+
+```text
 Use claude-dev-intelligence-reporter to generate an end-of-day report from today's git metadata. Avoid source code and redact sensitive values.
 ```
 
@@ -239,6 +243,12 @@ Generate a report:
 
 ```bash
 python scripts/report-generator.py --type weekly --git-summary git-summary.json --notes notes.md
+```
+
+Generate a concise CTO/CEO EOD report:
+
+```bash
+python scripts/report-generator.py --type cto-eod --git-summary git-summary.json --notes notes.md
 ```
 
 Generate release notes:
