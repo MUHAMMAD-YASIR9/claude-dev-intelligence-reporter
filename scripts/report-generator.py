@@ -11,6 +11,7 @@ from security_utils import read_json_safely, read_text_safely
 
 REPORT_TITLES = {
     "eod": "End Of Day Report",
+    "cto-eod": "CTO/CEO EOD Report",
     "standup": "Standup Report",
     "sprint": "Sprint Progress Report",
     "weekly": "Weekly Engineering Report",
@@ -139,6 +140,8 @@ def generate(report_type: str, summary: dict, notes: str, revision: dict, worklo
 
     if report_type == "manager":
         return manager_view(lines, workload)
+    if report_type == "cto-eod":
+        return cto_eod_view(summary, revision, workload)
     if report_type == "cto":
         return cto_view(summary, revision, workload)
     if report_type == "standup":
@@ -164,6 +167,92 @@ def manager_view(lines: list[str], workload: dict) -> str:
         "",
         "## Recommendations",
         "- Confirm priorities, blockers, and target dates before sending externally.",
+        "",
+    ])
+
+
+def effort_range(summary: dict, revision: dict, workload: dict) -> str:
+    files = len(summary.get("changed_files", []))
+    commits = len(summary.get("commits", []))
+    revision_class = revision.get("classification", "")
+    workload_level = workload.get("estimated_workload_level", "")
+
+    score = files + commits * 2
+    if workload_level == "High" or revision_class in {"COMPLEX", "HIGHLY ITERATIVE"}:
+        score += 8
+    elif workload_level == "Medium" or revision_class == "MEDIUM":
+        score += 4
+
+    if score >= 25:
+        return "6-8 hours"
+    if score >= 12:
+        return "3-5 hours"
+    if score >= 4:
+        return "1-2 hours"
+    return "0.5-1 hour"
+
+
+def cto_eod_view(summary: dict, revision: dict, workload: dict) -> str:
+    commits = summary.get("commits", [])
+    files = summary.get("changed_files", [])
+    created = [item for item in files if item.get("status", "").startswith("A") or item.get("status") == "??"]
+    modified = [item for item in files if item.get("status", "").startswith("M")]
+    inferred = infer_completed(summary)
+    completed = commit_items(summary)[:4] or inferred[:4] or [
+        "Actual - No completed work visible in supplied git evidence."
+    ]
+    validation = "ACTUAL - Validation evidence unavailable from supplied inputs."
+    if summary.get("validation"):
+        validation = f"ACTUAL - {summary['validation']}"
+
+    prompt_count = workload.get("estimated_prompt_count", "ESTIMATED - unavailable from supplied inputs")
+    revision_count = workload.get("estimated_revision_count", "ESTIMATED - unavailable from supplied inputs")
+    rework = revision.get("rework_level", "Unknown")
+    risk = "Medium" if not commits or not files else "Low"
+    if revision.get("classification") in {"COMPLEX", "HIGHLY ITERATIVE"}:
+        risk = "Medium"
+
+    return "\n".join([
+        "# CTO/CEO EOD Report",
+        "",
+        "## CTO/CEO Summary",
+        f"Completed visible engineering progress across {len(files)} file(s) and {len(commits)} commit signal(s). The work appears delivery-focused, with status dependent on final review and validation evidence.",
+        "",
+        "## Engineer Performance",
+        f"Rating: {'Strong' if files or commits else 'Good'}",
+        "Reason: Progress is evidence-backed and uncertainty is clearly separated from tracked or estimated values.",
+        "",
+        "## Session Metrics",
+        f"- Prompt Count: {prompt_count}",
+        f"- Revision Count: {revision_count}",
+        f"- Rework Cycles: ESTIMATED - {rework}",
+        f"- Files Created: ACTUAL - {len(created)}",
+        f"- Files Modified: ACTUAL - {len(modified)}",
+        f"- Validation: {validation}",
+        "- Wall-Clock Duration: Exact wall-clock time unavailable from Claude environment.",
+        f"- Estimated Engineering Effort: ESTIMATED - {effort_range(summary, revision, workload)}",
+        "",
+        "## Prompting Quality",
+        f"{revision.get('prompt_quality_level', 'Estimated quality unavailable')} prompting signal; clarification and rework should be interpreted from tracked session notes when available.",
+        "",
+        "## Completed Work",
+        *bullet(completed[:4], "No completed work visible in supplied evidence."),
+        "",
+        "## Pending / Next Action",
+        "- Review generated report against source evidence before sharing.",
+        "- Run or attach validation evidence if this report will support a merge or release.",
+        "",
+        "## Risk Level",
+        f"Risk: {risk}",
+        "Reason: Risk depends on validation completeness, review status, and whether pending work remains.",
+        "",
+        "## Daily EOD Message",
+        f"Completed visible progress across {len(files)} file(s) with evidence-aware reporting.",
+        "Current status is ready for review based on available metadata.",
+        "Validation and final approval should be confirmed before merge or external sharing.",
+        "",
+        "## CTO/CEO One-Liner",
+        "Engineering progress is moving forward with clear evidence boundaries, visible delivery value, and review-ready next steps.",
         "",
     ])
 
